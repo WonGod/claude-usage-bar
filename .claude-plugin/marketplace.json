@@ -1,0 +1,6 @@
+{
+"name": "wongod-claude-mods",
+"description": "WonGod's Claude Code mods",
+"owner": { "name": "WonGod" },
+"plugins": [{ "name": "usage-bar-claude", "source": "./" }]
+}
