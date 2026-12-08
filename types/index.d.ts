@@ -3,6 +3,7 @@ export type Usage = {
 tokens?: number
 window: number
 percent?: number
+compactAt?: number
 limits: Limit[]
 }
 declare module 'claude-code' {

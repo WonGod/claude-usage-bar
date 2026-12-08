@@ -2,10 +2,11 @@ import { atom, read, update } from 'claude-code'
 import type { Register, SessionContextUsage, SessionRateLimit } from 'claude-code'
 import type { Usage } from '../types'
 const usage = atom({ plugin: 'usage-bar-claude', key: 'usage' } as const, null)
-const toUsage = (context: SessionContextUsage, rateLimits: SessionRateLimit[]): Usage => ({
+const toUsage = (context: SessionContextUsage, rateLimits: SessionRateLimit[], compactAt?: number): Usage => ({
 tokens: context.tokens,
 window: context.window,
 percent: context.percent,
+compactAt: compactAt ?? context.breakdown?.rawMaxTokens,
 limits: rateLimits.map(l => ({ kind: l.kind, percentUsed: l.percentUsed })),
 })
 const levelColor = (p: number) => (p >= 85 ? 'error' : p >= 60 ? 'warning' : 'success')
@@ -13,13 +14,14 @@ export const register: Register = on => {
 on('session.start', async ($, e, next) => {
 const r = await next(e)
 try {
-const u = await $.session.usage()
+// 'summary' estimates locally (no API calls) and carries the compaction window
+const u = await $.session.usage({ breakdown: 'summary' })
 await update($, usage, () => toUsage(u.context, u.rateLimits))
 } catch {}
 return r
 })
 on('session.measure', async ($, e, next) => {
-await update($, usage, () => toUsage(e.context, e.rateLimits))
+await update($, usage, prev => toUsage(e.context, e.rateLimits, prev?.compactAt))
 return next(e)
 })
 on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
@@ -28,9 +30,7 @@ let u = await read($, usage)
 if (u === null) {
 try {
 const s = await $.session.usage()
-const fresh = toUsage(s.context, s.rateLimits)
-u = fresh
-await update($, usage, () => fresh)
+u = toUsage(s.context, s.rateLimits)
 } catch {
 return next(e)
 }
@@ -59,7 +59,12 @@ return next(e)
       </Box>
     )
 
-    const ctxPct = u.percent ?? (u.tokens !== undefined && u.window ? (u.tokens / u.window) * 100 : undefined)
+    // Measure against the auto-compaction window when known (matches the activity panel),
+    // else against the model's full window.
+    const ctxPct =
+      u.tokens !== undefined && u.compactAt
+        ? (u.tokens / u.compactAt) * 100
+        : u.percent ?? (u.tokens !== undefined && u.window ? (u.tokens / u.window) * 100 : undefined)
     const five = u.limits.find(l => l.kind === 'five_hour')
     const week = u.limits.find(l => l.kind === 'seven_day')
 
