@@ -21,7 +21,12 @@ await update($, usage, () => toUsage(u.context, u.rateLimits))
 return r
 })
 on('session.measure', async ($, e, next) => {
-await update($, usage, prev => toUsage(e.context, e.rateLimits, prev?.compactAt))
+// Re-read the compaction window each time so a model or setting change takes effect
+let compactAt: number | undefined
+try {
+compactAt = (await $.session.usage({ breakdown: 'summary' })).context.breakdown?.rawMaxTokens
+} catch {}
+await update($, usage, prev => toUsage(e.context, e.rateLimits, compactAt ?? prev?.compactAt))
 return next(e)
 })
 on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
