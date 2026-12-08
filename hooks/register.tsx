@@ -49,7 +49,7 @@ return next(e)
         <Box key={key} flexDirection="row" alignItems="center" gap="sm" width={0} flexGrow={1} flexShrink={1} overflow="hidden">
           <Text size="caption" weight="medium" dimColor>{label}</Text>
           <Box flexGrow={1} minWidth={4} height={1} backgroundColor="promptBorder" overflow="hidden">
-            <Box width={`${p}%`} height={1} backgroundColor={color} />
+            <Box width={`${Math.round(p)}%`} height={1} backgroundColor={color} />
           </Box>
           <Text size="caption" weight="bold" color={color} tabular>
             {pct === undefined ? '—' : `${Math.round(p)}%`}
